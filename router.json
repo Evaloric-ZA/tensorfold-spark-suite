@@ -1,0 +1,108 @@
+{
+  "schema_version": 1,
+  "node": {
+    "id": "gb10-local",
+    "host": "127.0.0.1",
+    "port": 9000,
+    "library_root": "/opt/tfspark/model-library",
+    "memory_total_gib": 128,
+    "memory_reserved_gib": 16,
+    "max_large_models": 1,
+    "activate_on_demand": true,
+    "startup_timeout_s": 600,
+    "proxy_timeout_s": 3600,
+    "request_max_bytes": 67108864
+  },
+  "deployments": {
+    "tensorfold-qwen35-2b-mlx4": {
+      "kind": "direct",
+      "model": "qwen3.5-2b-mlx4",
+      "base_url": "http://127.0.0.1:8081/v1",
+      "served_name": "qwen3.5-2b",
+      "memory_gib": 4,
+      "large": false,
+      "accepted": true,
+      "health_path": "/health",
+      "engine": {
+        "name": "tensorfold",
+        "revision": "4781e2836f6fe6b01ac423480585fc4cad151317",
+        "binary": "/opt/tfspark/engines/tensorfold-v1.4.2/bin/tensorfold"
+      }
+    },
+    "tensorfold-qwen38-27b-nvfp4": {
+      "kind": "direct",
+      "model": "qwen3.8-27b-nvfp4",
+      "recipe_id": "qwen38-27b/tensorfold-current",
+      "base_url": "http://127.0.0.1:8888/v1",
+      "served_name": "qwen3.8-27b",
+      "memory_gib": 24,
+      "large": true,
+      "accepted": true,
+      "health_path": "/health",
+      "engine": {
+        "name": "tensorfold",
+        "revision": "4781e2836f6fe6b01ac423480585fc4cad151317",
+        "binary": "/opt/tfspark/engines/tensorfold-v1.4.2/bin/tensorfold"
+      }
+    },
+    "tensorfold-glm-5.3-flash-1210": {
+      "kind": "recipe",
+      "profile": "glm-5.3-flash-1210-single",
+      "recipe_id": "glm-5.3-flash/tensorfold-current",
+      "base_url": "http://127.0.0.1:8888/v1",
+      "served_name": "GLM-5.3-Flash",
+      "memory_gib": 100.3,
+      "large": true,
+      "accepted": true,
+      "active_hint": false,
+      "health_path": "/health",
+      "engine": {
+        "name": "tensorfold",
+        "revision": "81de26f649677aa72ae0034d4af6e010cd947038"
+      },
+      "notes": [
+        "MiaAI-Lab 1210 recipe, one DGX Spark, EXL3 2.5bpw with DFlash2 4-bit.",
+        "The DFlash2 drafter is CC BY-NC-ND 4.0; switch to DRAFTER=mtp or none for commercial use."
+      ]
+    },
+    "billion-context-existing": {
+      "kind": "external",
+      "base_url": "http://127.0.0.1:8787/v1",
+      "served_name": "local-model",
+      "memory_gib": 100,
+      "large": true,
+      "accepted": true,
+      "active_hint": false,
+      "health_path": "/health",
+      "engine": {
+        "name": "tensorfold-existing-route",
+        "revision": "preserved-existing"
+      },
+      "notes": [
+        "The router never starts or stops this deployment.",
+        "The 100 GiB value is a conservative admission reservation, not a measurement; replace it with the measured resident footprint.",
+        "If the existing route is healthy, it blocks another large local model. Stop it explicitly before switching away."
+      ]
+    }
+  },
+  "logical_models": {
+    "local-fast": {
+      "title": "Small always-available local model",
+      "backends": ["tensorfold-qwen35-2b-mlx4"]
+    },
+    "local-model": {
+      "title": "Primary local model",
+      "backends": ["tensorfold-qwen38-27b-nvfp4"],
+      "channel": "qwen38-27b"
+    },
+    "glm-5.3-flash": {
+      "title": "GLM 5.3 Flash on one Spark",
+      "backends": ["tensorfold-glm-5.3-flash-1210"],
+      "channel": "glm-5.3-flash"
+    },
+    "billion-context": {
+      "title": "Existing Billion-Context TensorFold route",
+      "backends": ["billion-context-existing"]
+    }
+  }
+}

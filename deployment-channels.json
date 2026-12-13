@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "channels": {
+    "qwen38-flash-next": {
+      "preferred": "tensorfold-current",
+      "previous": null,
+      "policy": "preserve-current-until-qualified-candidate"
+    },
+    "qwen38-27b": {
+      "preferred": "tensorfold-current",
+      "previous": null,
+      "policy": "preserve-current-until-qualified-candidate"
+    },
+    "glm-5.3-flash": {
+      "preferred": "tensorfold-current",
+      "previous": null,
+      "policy": "preserve-current-until-qualified-candidate"
+    }
+  }
+}

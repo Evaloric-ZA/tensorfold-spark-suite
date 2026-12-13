@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "recipe_id": "glm-5.3-flash/tensorfold-current",
+  "model_id": "glm-5.3-flash",
+  "deployment_id": "tensorfold-current",
+  "deployment": {
+    "engine": "tensorfold",
+    "engine_repository": "https://github.com/ashhart/TensorFold.git",
+    "engine_revision": "81de26f649677aa72ae0034d4af6e010cd947038",
+    "container_image": "tensorfold-glm53-spark:v1.0.0-ccfc2be",
+    "container_digest": null,
+    "recipe_repository": "https://github.com/MiaAI-Lab/GLM-5.3-Flash-1210-DGX-Spark.git",
+    "recipe_revision": "ccfc2be6681f76d3dcd9bc1e83865cccc8ec5a00",
+    "source_id": "GLM-5.3-Flash-1210-DGX-Spark",
+    "profile": "glm-5.3-flash-1210-single"
+  },
+  "checkpoint": {
+    "repository": "Mia-AiLab/GLM-5.3-Flash-EXL3-2.5bpw",
+    "revision": "f286c77acef9b5bfe7db601b137a4c496afd6bd8",
+    "quantization": "EXL3 2.5bpw routed experts with native 5/6-bit dense, attention and lm_head"
+  },
+  "drafter": {
+    "kind": "dflash2",
+    "repository": "incoai/GLM-5.3-Flash-DFlash2",
+    "revision": "bf582e4eacc1810f76656d1811693ff6c6737d2a",
+    "bits": 4,
+    "license": "CC BY-NC-ND 4.0"
+  },
+  "runtime": {
+    "kernel_configuration": {},
+    "kv_cache": "fp8",
+    "cuda_version": "13.0.2",
+    "base_image": "pending-container-build",
+    "startup_parameters": {
+      "HOST": "127.0.0.1",
+      "PORT": "8888",
+      "TP": "1",
+      "QUANT": "2.5bpw",
+      "DRAFTER": "dflash2",
+      "DFLASH2_ID": "incoai/GLM-5.3-Flash-DFlash2",
+      "DFLASH2_REVISION": "bf582e4eacc1810f76656d1811693ff6c6737d2a",
+      "DRAFTER_BITS": "4",
+      "PARALLEL": "4",
+      "CONTEXT": "auto",
+      "KV": "fp8",
+      "KV_PAGES": "on",
+      "DENSE": "q8",
+      "HEAD": "q8",
+      "MEMORY_RESERVE_GIB": "4.5",
+      "PROMPT_CACHE_GIB": "1",
+      "KV_SHARE": "2"
+    }
+  },
+  "qualification": {
+    "status": "baseline",
+    "hardware": "GB10",
+    "load_test": "baseline",
+    "stability_test": "baseline",
+    "benchmark": "baseline",
+    "end_to_end": "baseline",
+    "tool_calling": "baseline",
+    "output_quality": "baseline",
+    "long_context": "baseline",
+    "evidence": []
+  },
+  "provenance": {
+    "extracted_from": "recipes.json glm-5.3-flash-1210-single and the MiaAI-Lab recipe scripts/config.sh defaults",
+    "notes": [
+      "This is the preserved single-Spark GLM baseline; baseline means current default, not a completed local hardware qualification.",
+      "The recipe's DFlash2 drafter is included at its pinned revision.",
+      "container_digest stays null until the local GLM image is built and inspected."
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+# Runtime state and materialized pinned sources
+/sources/
+/state/
+/.pytest_cache/
+__pycache__/
+*.py[cod]
+.DS_Store
+
+# Local model/cache configuration; never commit credentials
+.env
+.env.*
+*.key
+*.token

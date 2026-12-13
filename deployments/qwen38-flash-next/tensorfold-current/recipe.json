@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "recipe_id": "qwen38-flash-next/tensorfold-current",
+  "model_id": "qwen38-flash-next",
+  "deployment_id": "tensorfold-current",
+  "deployment": {
+    "engine": "tensorfold",
+    "engine_repository": "https://github.com/ashhart/TensorFold.git",
+    "engine_revision": "93a2e93ecebff8aa52b88e58c5dd222516e69c5f",
+    "container_image": "tensorfold-qwen38:v1.2.7-93a2e93",
+    "container_digest": null,
+    "recipe_repository": "https://github.com/MiaAI-Lab/Qwen3.8-Flash-Next-Single-DGX-Spark-TensorFold.git",
+    "recipe_revision": "4238157bcddc62d38cdab876be2eea94c8cca8aa",
+    "source_id": "Qwen3.8-Flash-Next-Single-DGX-Spark-TensorFold",
+    "profile": "qwen3.8-flash-next-single"
+  },
+  "checkpoint": {
+    "repository": "nvidia/Qwen3.8-Flash-Next-FP4-Local",
+    "revision": "b9ce18a6887e18c089fdea8509a33e63429a3300",
+    "quantization": "NVIDIA FP4 QAD: NVFP4 routed experts, MXFP8 and BF16 elsewhere, FP8 n-gram table, MTP head"
+  },
+  "runtime": {
+    "kernel_configuration": {
+      "TF_FLASHNEXT_CHUNK": "3072",
+      "TF_FLASHNEXT_DRAFTS": "6",
+      "TF_FLASHNEXT_SAMPLED_HEADS": "1",
+      "TF_FLASHNEXT_KEEP_LATE": "1",
+      "TF_FLASHNEXT_SHARED_SIDE": "1",
+      "TF_FLASHNEXT_GDN_LANES": "1",
+      "TF_FLASHNEXT_WARM_AHEAD": "1",
+      "TF_FLASHNEXT_PROMPT_EXPERT_TILE": "2",
+      "TF_FLASHNEXT_PROMPT_MX128": "1024",
+      "TF_FLASHNEXT_HC_UPMIX": "1",
+      "TF_FLASHNEXT_HEAD_TWOSTAGE": "1",
+      "TF_FLASHNEXT_ATTN_RAW": "1",
+      "TF_FLASHNEXT_PROMPT_FP4_TC": "0",
+      "TF_FLASHNEXT_QSA_TC": "0",
+      "TF_FLASHNEXT_GDN_WY": "0",
+      "TF_FLASHNEXT_WARM_ASYNC": "1",
+      "TF_FLASHNEXT_TABLE_WARM": "1",
+      "TF_FLASHNEXT_MOE_B16": "0",
+      "TF_FLASHNEXT_CONFIDENCE": "-0.4",
+      "TF_FLASHNEXT_SHARED_DRAFTS": "0",
+      "TF_FLASHNEXT_DRAFT_HEAD": "affine4",
+      "TENSORFOLD_MEMORY_RESERVE_GIB": "9",
+      "TENSORFOLD_NO_UPDATE_CHECK": "1"
+    },
+    "kv_cache": "fp8",
+    "cuda_version": "pending-container-inspection",
+    "base_image": "nvcr.io/nvidia/pytorch:26.07-py3",
+    "startup_parameters": {
+      "CONTEXT": "262144",
+      "PARALLEL": "5",
+      "MAX_TOKENS": "32768",
+      "THINKING": "1",
+      "DRAFTS": "1",
+      "TEMPERATURE": "1.0",
+      "TOP_P": "0.95",
+      "TOP_K": "20",
+      "VISION": "1",
+      "VISION_URLS": "0",
+      "VIDEO": "0",
+      "PDF": "0",
+      "MAX_VIDEOS": "4",
+      "TENSORFOLD_MAX_IMAGES": "50",
+      "TENSORFOLD_IMAGE_TOKENS": "16384",
+      "TENSORFOLD_VIDEO_TOKENS": "16384",
+      "TENSORFOLD_VISION_WORKSPACE_MIB": "2048",
+      "SERVED_NAME": "Qwen3.8-Flash-Next",
+      "HOST": "127.0.0.1",
+      "PORT": "8888"
+    }
+  },
+  "qualification": {
+    "status": "pending",
+    "hardware": "GB10",
+    "load_test": "pending",
+    "stability_test": "pending",
+    "benchmark": "pending",
+    "end_to_end": "pending",
+    "tool_calling": "pending",
+    "output_quality": "pending",
+    "long_context": "pending",
+    "evidence": []
+  },
+  "provenance": {
+    "extracted_from": "sources/Qwen3.8-Flash-Next-Single-DGX-Spark-TensorFold/scripts/config.sh and start.sh",
+    "notes": [
+      "The source recipe pins TensorFold v1.2.7 at 93a2e93ecebff8aa52b88e58c5dd222516e69c5f.",
+      "The source states that no published image exists for this v1.2.7 patch set; container_digest therefore remains null.",
+      "The sha256:5c6c42b9747318c1cd8b6cb85cb69493fff2e82cb23b61e49b9cf54cd09ac28e image belongs to the older v1.1.4 recipe and is deliberately not reused here.",
+      "CUDA version must be read from the built container before qualification can pass.",
+      "Pending qualification is not a claim that this checkout has been validated on local hardware."
+    ]
+  }
+}

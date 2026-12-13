@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "recipe_id": "qwen38-27b/tensorfold-current",
+  "model_id": "qwen38-27b",
+  "deployment_id": "tensorfold-current",
+  "deployment": {
+    "engine": "tensorfold",
+    "engine_repository": "https://github.com/ashhart/TensorFold.git",
+    "engine_revision": "4781e2836f6fe6b01ac423480585fc4cad151317",
+    "container_image": "tensorfold-qwen38-27b:v1.4.2-4781e283",
+    "container_digest": null,
+    "recipe_repository": "https://github.com/ashhart/TensorFold.git",
+    "recipe_revision": "4781e2836f6fe6b01ac423480585fc4cad151317",
+    "source_id": null,
+    "profile": null
+  },
+  "checkpoint": {
+    "repository": "nvidia/Qwen3.8-27B-NVFP4",
+    "revision": "482ca0f3832238542f8f5295dde86b5f22711d80",
+    "quantization": "ModelOpt NVFP4 MLP/output head with FP8 attention/DeltaNet"
+  },
+  "runtime": {
+    "kernel_configuration": {},
+    "kv_cache": "engine-default",
+    "cuda_version": "pending-container-inspection",
+    "base_image": "pending-container-build",
+    "startup_parameters": {
+      "SERVED_NAME": "qwen3.8-27b",
+      "HOST": "127.0.0.1",
+      "PORT": "8888",
+      "DRAFTER": "nvidia/Qwen3.8-27B-NVFP4",
+      "PARALLEL": "1",
+      "PROMPT_CACHE_GIB": "0"
+    }
+  },
+  "qualification": {
+    "status": "baseline",
+    "hardware": "GB10",
+    "load_test": "baseline",
+    "stability_test": "baseline",
+    "benchmark": "baseline",
+    "end_to_end": "baseline",
+    "tool_calling": "baseline",
+    "output_quality": "baseline",
+    "long_context": "baseline",
+    "evidence": []
+  },
+  "provenance": {
+    "extracted_from": "models.json deployment tensorfold-qwen38-27b-nvfp4",
+    "notes": [
+      "This is the shipped router primary; baseline means preserved current deployment, not a completed hardware qualification.",
+      "recipe_revision records the TensorFold snapshot that defines the direct serve command.",
+      "container_digest and CUDA version stay pending until a local image is built and inspected."
+    ]
+  }
+}

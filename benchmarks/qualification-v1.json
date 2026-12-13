@@ -1,0 +1,58 @@
+{
+  "name": "qualification-v1",
+  "min_stability_seconds": 3600,
+  "min_long_context_tokens": 32768,
+  "tasks": [
+    {
+      "name": "load-and-basic-response",
+      "kind": "load",
+      "messages": [{"role": "user", "content": "Reply with OK and nothing else."}],
+      "max_tokens": 8
+    },
+    {
+      "name": "end-to-end-arithmetic",
+      "kind": "exact",
+      "expected": "391",
+      "messages": [{"role": "user", "content": "Compute 17 * 23. Return only the numeric answer."}],
+      "max_tokens": 8
+    },
+    {
+      "name": "tool-calling-weather",
+      "kind": "tool_call",
+      "expected_tool": "get_weather",
+      "expected_arguments": {"city": "Paris"},
+      "messages": [{"role": "user", "content": "Call get_weather for Paris. Do not answer in prose."}],
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "get_weather",
+            "description": "Get the current weather for a city",
+            "parameters": {
+              "type": "object",
+              "properties": {"city": {"type": "string"}},
+              "required": ["city"],
+              "additionalProperties": false
+            }
+          }
+        }
+      ],
+      "tool_choice": {"type": "function", "function": {"name": "get_weather"}},
+      "max_tokens": 64
+    },
+    {
+      "name": "instruction-following",
+      "kind": "contains",
+      "expected": "READY",
+      "messages": [{"role": "user", "content": "Follow these instructions exactly: output READY, then a colon, then the sum of 20 and 3. No other text."}],
+      "max_tokens": 12
+    },
+    {
+      "name": "long-context-response",
+      "kind": "long_context",
+      "messages": [{"role": "user", "content": "LONG_CONTEXT 0123456789abcdef\n"}],
+      "content_repeat": 5000,
+      "max_tokens": 8
+    }
+  ]
+}

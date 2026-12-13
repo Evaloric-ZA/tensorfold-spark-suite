@@ -1,0 +1,245 @@
+{
+  "schema_version": 1,
+  "recipes": {
+    "deepseek-v4.1-flash-1017-tp2": {
+      "title": "DeepSeek V4.1 Flash 1017, two Sparks",
+      "source_id": "DeepSeek-v4.1-Flash-1017-2x-DGX-Sparks",
+      "ranks": 2,
+      "topology": "fabric-tp2",
+      "launch": {
+        "start": "start.sh",
+        "stop": "stop.sh",
+        "prepare": "scripts/prepare.sh"
+      },
+      "required_env": ["WORKER"],
+      "default_env": {
+        "HOST": "127.0.0.1",
+        "PORT": "8888",
+        "TP": "2"
+      },
+      "container": "dsv41-1017-exl3-tf",
+      "notes": [
+        "Rank 0 owns the OpenAI-compatible API; WORKER is the rank-1 SSH target.",
+        "Use the recipe's prepare flow before the first start; weights and Engram data must not be split across revisions."
+      ]
+    },
+    "glm-5.3-flash-1210-single": {
+      "title": "GLM-5.3 Flash 1210, one Spark",
+      "source_id": "GLM-5.3-Flash-1210-DGX-Spark",
+      "ranks": 1,
+      "topology": "single",
+      "launch": {
+        "start": "start.sh",
+        "stop": "stop.sh",
+        "prepare": "scripts/prepare.sh"
+      },
+      "default_env": {
+        "HOST": "127.0.0.1",
+        "PORT": "8888",
+        "TP": "1"
+      },
+      "container": "glm53-spark",
+      "notes": [
+        "Uses the recipe's TP=1 path and its 1210 checkpoint defaults."
+      ]
+    },
+    "glm-5.3-flash-1210-tp2": {
+      "title": "GLM-5.3 Flash 1210, two Sparks",
+      "source_id": "GLM-5.3-Flash-1210-DGX-Spark",
+      "ranks": 2,
+      "topology": "fabric-tp2",
+      "launch": {
+        "start": "start-tp2.sh",
+        "stop": "stop-tp2.sh",
+        "prepare": "scripts/prepare.sh"
+      },
+      "required_env": ["WORKER"],
+      "default_env": {
+        "HOST": "127.0.0.1",
+        "PORT": "8888",
+        "TP": "2"
+      },
+      "container": "glm53-spark",
+      "notes": [
+        "Rank 0 owns the API; WORKER is the rank-1 SSH target.",
+        "Leave the recipe's 4bpw TP=2 checkpoint default unless you have deliberately changed QUANT."
+      ]
+    },
+    "glm-5.3-flash-1104-tp2": {
+      "title": "GLM-5.3 Flash 1104, two Sparks",
+      "source_id": "GLM-5.3-Flash-DGX-Sparks-1104",
+      "ranks": 2,
+      "topology": "fabric-tp2",
+      "launch": {
+        "start": "start.sh",
+        "stop": "stop.sh",
+        "prepare": "scripts/prepare.sh"
+      },
+      "required_env": ["WORKER"],
+      "default_env": {
+        "HOST": "127.0.0.1",
+        "PORT": "8888",
+        "TP": "2"
+      },
+      "container": "glm53-spark",
+      "notes": [
+        "Retained as an audited fallback to the newer 1210 recipe."
+      ]
+    },
+    "inkling-2-mini-single": {
+      "title": "Inkling 2 Mini, one Spark",
+      "source_id": "Inkling-2-Mini-DGX-Spark-TensorFold",
+      "ranks": 1,
+      "topology": "single",
+      "launch": {
+        "start": "start.sh",
+        "stop": "stop.sh",
+        "prepare": "scripts/prepare.sh"
+      },
+      "default_env": {
+        "HOST": "127.0.0.1",
+        "PORT": "8888"
+      },
+      "container": "inkling2-mini-tf"
+    },
+    "inkling-2-small-tp2": {
+      "title": "Inkling 2 Small, two Sparks",
+      "source_id": "Inkling-2-Small-DGX-Sparks",
+      "ranks": 2,
+      "topology": "fabric-tp2",
+      "launch": {
+        "start": "start.sh",
+        "stop": "stop.sh",
+        "prepare": "scripts/prepare.sh"
+      },
+      "required_env": ["WORKER1"],
+      "default_env": {
+        "HOST": "127.0.0.1",
+        "PORT": "8888",
+        "TP": "2"
+      },
+      "container": "inkling2-small-tf",
+      "notes": [
+        "WORKER1 is the rank-1 SSH target; the recipe uses NFS by default for weights."
+      ]
+    },
+    "nemotron-3.5-bolt-single": {
+      "title": "Nemotron 3.5 Bolt, one Spark",
+      "source_id": "Nemotron-3.5-Bolt-TensorFold-DGX-Spark",
+      "ranks": 1,
+      "topology": "single",
+      "launch": {
+        "start": "start.sh",
+        "stop": "stop.sh",
+        "prepare": "scripts/prepare.sh"
+      },
+      "default_env": {
+        "HOST": "127.0.0.1",
+        "PORT": "8888",
+        "MODEL_ID": "nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB"
+      },
+      "container": "nemotron35-bolt-tf"
+    },
+    "ornith-1.5-122b-single": {
+      "title": "Ornith 1.5 122B, one Spark",
+      "source_id": "Ornith-1.5-122B-TensorFold",
+      "ranks": 1,
+      "topology": "single",
+      "launch": {
+        "start": "start.sh",
+        "stop": "stop.sh",
+        "prepare": "scripts/prepare.sh"
+      },
+      "default_env": {
+        "HOST": "127.0.0.1",
+        "PORT": "8888",
+        "MODEL_ID": "Mia-AiLab/Ornith-1.5-122B-EXL3-EAQv1-4-bpw"
+      },
+      "container": "ornith-122b-tf"
+    },
+    "qwen3.8-flash-next-single": {
+      "title": "Qwen3.8 Flash Next, one Spark",
+      "source_id": "Qwen3.8-Flash-Next-Single-DGX-Spark-TensorFold",
+      "ranks": 1,
+      "topology": "single",
+      "launch": {
+        "start": "start.sh",
+        "stop": "stop.sh",
+        "prepare": "scripts/prepare.sh"
+      },
+      "default_env": {
+        "HOST": "127.0.0.1",
+        "PORT": "8888",
+        "MODEL_ID": "TensorFold/Qwen3.8-Flash-Next-MLX-6bit-MTP"
+      },
+      "container": "qwen38-flash-next-tf"
+    },
+    "qwen3.8-flash-next-tp2": {
+      "title": "Qwen3.8 Flash Next, two Sparks",
+      "source_id": "Qwen3.8-Flash-Dual-DGX-Sparks-TensorFold",
+      "ranks": 2,
+      "topology": "fabric-tp2",
+      "launch": {
+        "start": "start.sh",
+        "stop": "stop.sh",
+        "prepare": "scripts/prepare.sh"
+      },
+      "required_env": ["WORKER"],
+      "default_env": {
+        "HOST": "127.0.0.1",
+        "PORT": "8888",
+        "TP": "2"
+      },
+      "container": "qwen38-fn-tf",
+      "notes": [
+        "Rank 0 owns the API; WORKER is the rank-1 SSH target.",
+        "The recipe's prepare flow must put identical checkpoint revisions on both ranks."
+      ]
+    },
+    "qwen3.8-flash-next-nvfp4-tp2": {
+      "title": "Qwen3.8 Flash Next NVFP4, two Sparks",
+      "source_id": "Qwen3.8-Flash-Dual-DGX-Sparks-TensorFold",
+      "ranks": 2,
+      "topology": "fabric-tp2",
+      "launch": {
+        "start": "start.sh",
+        "stop": "stop.sh",
+        "prepare": "scripts/prepare.sh"
+      },
+      "required_env": ["WORKER"],
+      "default_env": {
+        "HOST": "127.0.0.1",
+        "PORT": "8888",
+        "TP": "2",
+        "QUANT": "nvfp4"
+      },
+      "container": "qwen38-fn-tf",
+      "notes": [
+        "Explicit NVFP4 checkpoint on two Sparks; rank 0 owns the API and WORKER is the rank-1 SSH target.",
+        "Use the recipe's prepare flow before start; both ranks must hold the same checkpoint revision."
+      ]
+    },
+    "qwen4-35b-fp8-single": {
+      "title": "Qwen4 35B A3B FP8, one Spark",
+      "source_id": "Qwen4-35B-FP8-DGX-Spark",
+      "ranks": 1,
+      "topology": "single",
+      "launch": {
+        "start": "start.sh",
+        "stop": "stop.sh"
+      },
+      "default_env": {
+        "HOST": "127.0.0.1",
+        "PORT": "8888",
+        "CYBER": "0",
+        "MODEL_PRECISION": "fp8",
+        "MODEL_ID": "Qwen/Qwen4-35B-A3B-FP8"
+      },
+      "container": "qwen4-35b-a3b-fp8",
+      "notes": [
+        "The recipe's aggressive 512K context and concurrency defaults require the controller's measured memory reserve.",
+        "Set MEMORY_RESERVE_GIB explicitly when a second always-resident model is running."
+      ]
+    }
+  }
+}
