@@ -35,6 +35,19 @@ A recipe freezes:
 that local hardware qualification has completed. `passed` means complete
 qualification evidence exists.
 
+## Model library root
+
+The default library root stays in `router.node.library_root`. You can override it
+for a single run with:
+
+```bash
+./bin/tfspark router --library-root /data/ai/models plan glm-5.3-flash
+TFSPARK_LIBRARY_ROOT=/data/ai/models ./bin/tfspark router plan glm-5.3-flash
+```
+
+The CLI override may be relative to the suite root; the environment override must
+be absolute. Existing model files are never moved by the suite.
+
 ## Workflow
 
 ```bash

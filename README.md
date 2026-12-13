@@ -77,11 +77,15 @@ OpenAI-compatible server; any declared Docker image must be pinned by SHA-256
 digest. No shell interpolation is used.
 
 The canonical model library is `router.node.library_root`, initially
-`/opt/tfspark/model-library`. Direct launches receive `HF_HOME` and
-`HF_HUB_CACHE` below that root. Install the configured engine binary and pull
-models into that library before activation. `command` deployments can use
-`{library_root}`, `{model_path}`, `{HOST}`, `{PORT}`, `{deployment_id}`, and
-`{served_name}` placeholders in argv, cwd, and environment values.
+`/opt/tfspark/model-library`. You can keep that root, move it below the suite
+root, or point it anywhere else with an absolute path. At runtime, override it
+with `--library-root` or the `TFSPARK_LIBRARY_ROOT` environment variable; the
+environment variable must be absolute, while the CLI override may be relative to
+the suite root. Direct launches receive `HF_HOME` and `HF_HUB_CACHE` below the
+active library root. Install the configured engine binary and pull models into
+that library before activation. `command` deployments can use `{library_root}`,
+`{model_path}`, `{HOST}`, `{PORT}`, `{deployment_id}`, and `{served_name}`
+placeholders in argv, cwd, and environment values.
 
 The listener is loopback-only by default. Binding a non-loopback address is
 refused unless `router.node.allow_remote_access` is explicitly enabled after

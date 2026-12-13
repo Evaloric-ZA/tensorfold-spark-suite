@@ -124,6 +124,11 @@ def load_router_config(path: os.PathLike[str] | str) -> Dict[str, Any]:
     if data.get("schema_version") != 1:
         raise RouterError("unsupported router schema_version (expected 1)")
     node = _object(data.get("node"), "router.node")
+    override = os.environ.get("TFSPARK_LIBRARY_ROOT")
+    if override:
+        if not Path(override).is_absolute():
+            raise RouterError("TFSPARK_LIBRARY_ROOT must be an absolute path")
+        node["library_root"] = override
     _safe_id(node.get("id"), "router.node.id")
     node["host"] = _string(node.get("host", "127.0.0.1"), "router.node.host")
     port = node.get("port", 9000)
@@ -241,11 +246,17 @@ class RouterManager:
         health_checker: Optional[Callable[[Mapping[str, Any]], bool]] = None,
         clock: Callable[[], str] = _utc_now,
         sleeper: Callable[[float], None] = time.sleep,
+        library_root: Optional[os.PathLike[str] | str] = None,
     ) -> None:
         self.root = Path(root).resolve()
         self.config_path = Path(config_path) if config_path else self.root / "router.json"
         self.config = load_router_config(self.config_path)
         self.node = self.config["node"]
+        if library_root is not None:
+            override = Path(library_root).expanduser()
+            if not override.is_absolute():
+                override = self.root / override
+            self.node["library_root"] = str(override.resolve())
         self.deployments = self.config["deployments"]
         self.logical_models = self.config["logical_models"]
         self.state_root = self.root / "state"

@@ -1,6 +1,8 @@
 import json
+import os
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 from tfspark_suite.modelctl import ModelCtl
@@ -328,6 +330,25 @@ class RouterTests(unittest.TestCase):
         self.write_config()
         with self.assertRaisesRegex(RouterError, "secret-like"):
             load_router_config(self.config_path)
+
+    def test_library_root_can_be_overridden(self):
+        manager = self.manager()
+        self.assertEqual(manager.node["library_root"], str(self.root / "library"))
+        override = self.root / "models"
+        manager = RouterManager(self.root, self.config_path, library_root=override)
+        self.assertEqual(manager.node["library_root"], str(override.resolve()))
+        relative = RouterManager(self.root, self.config_path, library_root="models")
+        self.assertEqual(relative.node["library_root"], str((self.root / "models").resolve()))
+
+    def test_library_root_env_override_requires_absolute_path(self):
+        self.config["node"]["library_root"] = "/opt/tfspark/model-library"
+        self.write_config()
+        with unittest.mock.patch.dict(os.environ, {"TFSPARK_LIBRARY_ROOT": str(self.root / "models")}):
+            config = load_router_config(self.config_path)
+        self.assertEqual(config["node"]["library_root"], str(self.root / "models"))
+        with unittest.mock.patch.dict(os.environ, {"TFSPARK_LIBRARY_ROOT": "relative"}):
+            with self.assertRaisesRegex(RouterError, "absolute"):
+                load_router_config(self.config_path)
 
     def test_docker_images_must_be_digest_pinned(self):
         self.config["deployments"]["large-a"]["engine"]["image"] = "example/image:latest"
