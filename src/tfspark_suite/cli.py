@@ -353,8 +353,10 @@ def cmd_update(args: argparse.Namespace) -> int:
 
 
 def cmd_apply_candidate(args: argparse.Namespace) -> int:
-    current = load_source_lock(LOCK_PATH)
-    updated = apply_candidate(args.candidate, current)
+    # Pass the PATH, not the parsed dict: apply_candidate only writes when given a path
+    # (updates.py:158-168); the dict branch is a pure validation — the old call printed
+    # "applied" and exited 0 without ever touching source-lock.json (audit H1).
+    updated = apply_candidate(args.candidate, LOCK_PATH)
     _emit({"applied": str(args.candidate), "sources": sorted(updated["sources"])}, args.json)
     return 0
 

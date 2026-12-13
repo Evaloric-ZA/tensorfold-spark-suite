@@ -65,6 +65,30 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual(updated["sources"]["one"]["ref"], "d" * 40)
         self.assertEqual(updated["schema_version"], 1)
 
+    def test_apply_candidate_path_mode_writes_the_lock(self):
+        """The audit (H1) proved the CLI passed the lock as a DICT, which validated but
+        never wrote — 'applied' printed while source-lock.json stayed stale. Path mode
+        must change the file on disk, and cmd_apply_candidate must use it."""
+        import argparse
+        from unittest import mock
+
+        from tfspark_suite import cli
+
+        candidate = json.loads(json.dumps(LOCK))
+        candidate["sources"]["one"]["ref"] = "e" * 40
+        (self.root / "candidate.json").write_text(json.dumps(candidate), encoding="utf-8")
+        lock_file = self.root / "source-lock.json"
+        lock_file.write_text(json.dumps(LOCK), encoding="utf-8")
+
+        apply_candidate(self.root / "candidate.json", lock_file)
+        self.assertEqual(json.loads(lock_file.read_text())["sources"]["one"]["ref"], "e" * 40)
+
+        lock_file.write_text(json.dumps(LOCK), encoding="utf-8")
+        args = argparse.Namespace(candidate=str(self.root / "candidate.json"), json=True)
+        with mock.patch.object(cli, "LOCK_PATH", lock_file):
+            self.assertEqual(cli.cmd_apply_candidate(args), 0)
+        self.assertEqual(json.loads(lock_file.read_text())["sources"]["one"]["ref"], "e" * 40)
+
 
 if __name__ == "__main__":
     unittest.main()
