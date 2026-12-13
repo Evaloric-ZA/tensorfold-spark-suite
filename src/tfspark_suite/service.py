@@ -79,7 +79,7 @@ class ServiceManager:
             "ranks": self.catalog.recipe(profile_id)["ranks"],
         }
         self.state_root.mkdir(parents=True, exist_ok=True)
-        temporary = self.active_path.with_suffix(".json.tmp")
+        temporary = self.active_path.with_name(f"{self.active_path.name}.tmp.{os.getpid()}")
         temporary.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         temporary.replace(self.active_path)
 

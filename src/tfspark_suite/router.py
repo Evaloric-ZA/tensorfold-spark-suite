@@ -24,6 +24,14 @@ _SAFE_ID = re.compile(r"^[A-Za-z0-9_.-]{1,128}$")
 _SECRET_PARTS = ("api_key", "apikey", "credential", "password", "private_key", "secret", "token")
 
 
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: ANN001
+        return None
+
+
+_NO_REDIRECT_OPENER = urllib.request.build_opener(_NoRedirectHandler)
+
+
 def _utc_now() -> str:
     return dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
@@ -291,7 +299,7 @@ class RouterManager:
 
     def _write_state(self, data: Mapping[str, Any]) -> None:
         self.state_root.mkdir(parents=True, exist_ok=True)
-        temporary = self.state_path.with_suffix(".json.tmp")
+        temporary = self.state_path.with_name(f"{self.state_path.name}.tmp.{os.getpid()}")
         temporary.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         temporary.replace(self.state_path)
 
@@ -622,7 +630,10 @@ class RouterManager:
         for url in urls:
             try:
                 request = urllib.request.Request(url, method="GET")
-                with urllib.request.urlopen(request, timeout=2) as response:
+                # Never follow redirects: a squatted/compromised loopback backend must not
+                # be able to 302 the probe toward an arbitrary host (audit L1). A 3xx
+                # surfaces as HTTPError below and reads as unhealthy.
+                with _NO_REDIRECT_OPENER.open(request, timeout=2) as response:
                     if response.status == 200:
                         return True
                     if response.status != 404:

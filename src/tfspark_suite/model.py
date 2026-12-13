@@ -241,7 +241,7 @@ class ModelManager:
 
     def _write_active(self, data: Dict[str, Any]) -> None:
         self.state_path.parent.mkdir(parents=True, exist_ok=True)
-        temporary = self.state_path.with_suffix(".json.tmp")
+        temporary = self.state_path.with_name(f"{self.state_path.name}.tmp.{os.getpid()}")
         temporary.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         temporary.replace(self.state_path)
 

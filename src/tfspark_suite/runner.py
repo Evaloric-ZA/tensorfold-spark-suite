@@ -103,7 +103,9 @@ def safe_env_summary(env: Mapping[str, Any]) -> Dict[str, str]:
 def atomic_write_json(path: os.PathLike[str] | str, data: Any) -> None:
     destination = Path(path)
     destination.parent.mkdir(parents=True, exist_ok=True)
-    temporary = destination.with_name(destination.name + ".tmp")
+    # Unique tmp name: two concurrent writers to the same destination must not clobber
+    # each other's staging file mid-write (audit M3).
+    temporary = destination.with_name(f"{destination.name}.tmp.{os.getpid()}")
     temporary.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     temporary.replace(destination)
 

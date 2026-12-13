@@ -115,10 +115,13 @@ class ProjectInventoryTests(unittest.TestCase):
                 self.assertRegex(deployment["engine"]["revision"], r"^[0-9a-f]{40}$")
 
     def test_no_secret_like_keys_are_committed_to_catalog_lock_or_models(self):
+        from tfspark_suite.router import _SECRET_PARTS
+
         def walk(value):
             if isinstance(value, dict):
                 for key, child in value.items():
-                    self.assertNotIn("api_key", str(key).lower())
+                    for part in _SECRET_PARTS:
+                        self.assertNotIn(part, str(key).lower(), f"secret-like key {key!r}")
                     walk(child)
             elif isinstance(value, list):
                 for child in value:
