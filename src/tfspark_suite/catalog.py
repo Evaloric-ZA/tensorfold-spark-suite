@@ -86,10 +86,6 @@ def load_catalog(path: os.PathLike[str] | str, root: os.PathLike[str] | str | No
     for profile_id, raw in recipes.items():
         if not _SAFE_ID.fullmatch(str(profile_id)):
             raise CatalogError(f"invalid recipe id: {profile_id!r}")
-        if profile_id in set():
-            # Kept explicit for clarity; JSON objects cannot contain duplicate keys,
-            # but aliases created by loaders must never be introduced silently.
-            raise CatalogError(f"duplicate recipe profile id: {profile_id}")
         recipe = _object(raw, f"recipe {profile_id}")
         _string(recipe.get("title"), f"recipe {profile_id}.title")
 

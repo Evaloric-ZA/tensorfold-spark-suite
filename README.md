@@ -42,8 +42,9 @@ Run the router in the foreground:
 
 Point Hermes's custom OpenAI-compatible provider at
 `http://127.0.0.1:9000/v1` with `api_mode: chat_completions`, then select
-`local-fast`, `local-model`, or `billion-context`. `GET /v1/models` returns the
-same three IDs. The router rewrites each logical ID to the backend's actual
+`local-fast`, `local-model`, or `billion-context`. `GET /v1/models` returns every
+logical model ID defined in `router.json`, four in the shipped configuration.
+The router rewrites each logical ID to the backend's actual
 served model name and proxies other JSON `/v1/*` request paths. Streaming
 responses are forwarded without buffering the whole reply.
 
@@ -209,6 +210,7 @@ the suite does not read, print, or store that token.
 - One or two NVIDIA DGX Spark nodes (GB10, `sm_121`), depending on profile.
 - Linux with Docker, Git, Bash, Python 3.9 or later, and the recipe's model
   cache/preparation requirements.
+- `shellcheck` for the `make lint` step of `make check`.
 - SSH key access from the API head to each worker for TP=2 profiles.
 - The model and drafter checkpoints expected by the selected recipe.
 - For `qwen4-35b-fp8-single`, TensorFold source image `tensorfold:source`, as
@@ -325,12 +327,18 @@ recipe's prepare/build and hardware validation after any update.
 ## Verification
 
 ```bash
+# A fresh clone must materialize the pinned recipe sources first:
+./bin/tfspark sync
+
 make check
 ```
 
 This runs Python unit tests, compiles the sources, checks shell syntax for all
 wrappers, and runs `tfspark verify` for the current checkout. When sources are
 synced, `verify` also compares each checkout's HEAD with `source-lock.json`.
+Tests that inspect recipe launch scripts verify them strictly once the sources
+are materialized; until then they run without script checks, and the tests that
+compare synced checkouts against their pins are skipped.
 
 ## Safety notes
 

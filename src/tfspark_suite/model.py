@@ -13,6 +13,8 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, Mapping, Optional
 
+from .service import operation_lock
+
 
 _SAFE_ID = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-")
 
@@ -219,6 +221,10 @@ class ModelManager:
             outputs.append(self._runner(command, cwd=str(self.root)))
         return outputs
 
+    @property
+    def lock_path(self) -> Path:
+        return self.state_path.parent / "direct-models.lock"
+
     def _active(self) -> Dict[str, Any]:
         try:
             data = json.loads(self.state_path.read_text(encoding="utf-8"))
@@ -264,53 +270,67 @@ class ModelManager:
         if not Path(binary).is_file() and shutil.which(binary) is None:
             raise ModelError(f"TensorFold binary not found: {binary}")
 
-        active = self._active()
-        existing = active["models"].get(model_id)
-        if existing:
-            raise ModelError(
-                f"direct model {model_id} is already running with pid {existing.get('pid')}"
-            )
-
         entry = self.model(model_id)
         self.log_dir.mkdir(parents=True, exist_ok=True)
         log_path = self.log_dir / f"{model_id}.log"
         if foreground:
+            # Foreground runs never mutate state; check duplicates under the
+            # lock, then release it before the long-running call.
+            with operation_lock(self.lock_path):
+                active = self._active()
+                existing = active["models"].get(model_id)
+                if existing:
+                    raise ModelError(
+                        f"direct model {model_id} is already running with pid {existing.get('pid')}"
+                    )
             process = None
             code = subprocess.call(command, cwd=str(self.root), env=self._environment())
             plan["exit_code"] = code
             return plan
 
         with log_path.open("ab", buffering=0) as log_handle:
-            process = self._spawn(
-                command,
-                cwd=str(self.root),
-                env=self._environment(),
-                stdin=subprocess.DEVNULL,
-                stdout=log_handle,
-                stderr=subprocess.STDOUT,
-                start_new_session=True,
-            )
-            active["models"][model_id] = {
-                "pid": process.pid,
-                "started_at": self.clock(),
-                "command": command,
-                "log": str(log_path),
-            }
-            self._write_active(active)
+            # Claim, spawn, and record under one lock so concurrent starts
+            # cannot interleave the read-modify-write of the state file.
+            with operation_lock(self.lock_path):
+                active = self._active()
+                existing = active["models"].get(model_id)
+                if existing:
+                    raise ModelError(
+                        f"direct model {model_id} is already running with pid {existing.get('pid')}"
+                    )
+                process = self._spawn(
+                    command,
+                    cwd=str(self.root),
+                    env=self._environment(),
+                    stdin=subprocess.DEVNULL,
+                    stdout=log_handle,
+                    stderr=subprocess.STDOUT,
+                    start_new_session=True,
+                )
+                active["models"][model_id] = {
+                    "pid": process.pid,
+                    "started_at": self.clock(),
+                    "command": command,
+                    "log": str(log_path),
+                }
+                self._write_active(active)
         plan["pid"] = process.pid
         plan["log"] = str(log_path)
         return plan
 
     def stop(self, model_id: str) -> Dict[str, Any]:
-        active = self._active()
-        record = active["models"].get(model_id)
-        if not record:
-            return {"model": model_id, "status": "not-running"}
-        pid = record.get("pid")
+        # Remove the record under the lock, then signal the process outside it
+        # so a slow kill does not block concurrent start/stop operations.
+        with operation_lock(self.lock_path):
+            active = self._active()
+            record = active["models"].get(model_id)
+            if not record:
+                return {"model": model_id, "status": "not-running"}
+            pid = record.get("pid")
+            active["models"].pop(model_id, None)
+            self._write_active(active)
         if isinstance(pid, int):
             self._stop_process(pid)
-        active["models"].pop(model_id, None)
-        self._write_active(active)
         return {"model": model_id, "status": "stopped", "pid": pid}
 
     def status(self) -> Dict[str, Any]:
