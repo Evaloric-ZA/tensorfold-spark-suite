@@ -121,6 +121,38 @@ class ServiceTests(unittest.TestCase):
         self.manager.stop("single")
         self.assertFalse((self.root / "state" / "active.json").exists())
 
+    def test_stop_does_not_clear_a_profile_that_took_over_midflight(self):
+        self.manager.start("single")
+
+        def swapping_runner(argv, cwd=None, env=None, **kwargs):
+            self.runner.calls.append({"argv": list(argv)})
+            # Another operator activates tp2 while our stop script runs.
+            (self.root / "state" / "active.json").write_text(
+                json.dumps({"schema_version": 1, "profile": "tp2", "env": {}}),
+                encoding="utf-8",
+            )
+            return 0
+
+        manager = ServiceManager(self.root, self.catalog, runner=swapping_runner)
+        manager.stop("single")
+        state = json.loads((self.root / "state" / "active.json").read_text())
+        self.assertEqual(state["profile"], "tp2")
+
+    def test_stop_refuses_script_escaping_its_source_directory(self):
+        evil = self.root / "evil.sh"
+        evil.write_text("#!/bin/sh\n", encoding="utf-8")
+        evil.chmod(0o755)
+        catalog_data = json.loads((self.root / "recipes.json").read_text())
+        catalog_data["recipes"]["single"]["launch"]["stop"] = "../../evil.sh"
+
+        class DirectCatalog:
+            def recipe(self, profile_id):
+                return catalog_data["recipes"][profile_id]
+
+        manager = ServiceManager(self.root, DirectCatalog(), runner=self.runner)
+        with self.assertRaisesRegex(ServiceError, "escapes its source directory"):
+            manager.stop("single")
+
     def test_stop_wrong_profile_is_rejected(self):
         self.manager.start("single")
         with self.assertRaisesRegex(ServiceError, "not tp2"):

@@ -104,6 +104,10 @@ class ServiceManager:
         mode = script.stat().st_mode
         if not mode & stat.S_IXUSR:
             raise ServiceError(f"recipe {key} script is not executable: {script}")
+        if not script.resolve().is_relative_to(source_dir.resolve()):
+            raise ServiceError(
+                f"recipe {key} script escapes its source directory: {script}"
+            )
         return script
 
     def child_environment(
@@ -197,7 +201,10 @@ class ServiceManager:
             code = run(argv, cwd=str(script.parent), env=env)
             if code != 0:
                 raise ServiceError(f"stop script exited with status {code}")
-            if active and active.get("profile") == profile_id:
+            # Re-read under the lock: the caller-side read predates the stop
+            # script run, and another profile may have taken over meanwhile.
+            current = self.read_active()
+            if current and current.get("profile") == profile_id:
                 self._clear_active()
         return plan
 

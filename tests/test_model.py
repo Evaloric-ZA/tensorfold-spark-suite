@@ -104,6 +104,38 @@ class ModelTests(unittest.TestCase):
         state = json.loads((self.root / "state/direct-models.json").read_text())
         self.assertEqual(state["models"], {})
 
+    def test_stop_skips_signalling_a_recycled_pid(self):
+        from tfspark_suite import model as model_mod
+
+        manager = self.manager()
+        manager.start("example-model")
+        original = model_mod._pid_cmdline
+        model_mod._pid_cmdline = lambda pid: ["/usr/sbin/nginx"]
+        try:
+            result = manager.stop("example-model")
+        finally:
+            model_mod._pid_cmdline = original
+        self.assertEqual(result["status"], "stale-pid")
+        self.assertEqual(self.stop_calls, [])
+        state = json.loads((self.root / "state/direct-models.json").read_text())
+        self.assertEqual(state["models"], {})
+
+    def test_stop_signals_when_cmdline_matches_record(self):
+        from tfspark_suite import model as model_mod
+
+        manager = self.manager()
+        manager.start("example-model")
+        recorded = json.loads((self.root / "state/direct-models.json").read_text())
+        command = recorded["models"]["example-model"]["command"]
+        original = model_mod._pid_cmdline
+        model_mod._pid_cmdline = lambda pid: list(command)
+        try:
+            result = manager.stop("example-model")
+        finally:
+            model_mod._pid_cmdline = original
+        self.assertEqual(result["status"], "stopped")
+        self.assertEqual(self.stop_calls, [1234])
+
     def test_rejects_unsupported_override(self):
         manager = self.manager()
         with self.assertRaisesRegex(ModelError, "unsupported direct model override"):

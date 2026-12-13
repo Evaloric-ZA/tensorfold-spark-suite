@@ -330,7 +330,10 @@ class ModelManager:
             active["models"].pop(model_id, None)
             self._write_active(active)
         if isinstance(pid, int):
-            self._stop_process(pid)
+            if _pid_matches_command(pid, record.get("command")):
+                self._stop_process(pid)
+            else:
+                return {"model": model_id, "status": "stale-pid", "pid": pid}
         return {"model": model_id, "status": "stopped", "pid": pid}
 
     def status(self) -> Dict[str, Any]:
@@ -373,6 +376,27 @@ def _run_capture(argv: Iterable[str], cwd: Optional[str] = None) -> str:
         detail = completed.stdout.strip() or f"command failed: {command[0]}"
         raise ModelError(detail)
     return completed.stdout.strip()
+
+
+def _pid_cmdline(pid: int) -> Optional[list[str]]:
+    try:
+        raw = Path(f"/proc/{pid}/cmdline").read_bytes()
+    except OSError:
+        return None
+    parts = [part.decode("utf-8", "replace") for part in raw.split(b"\0") if part]
+    return parts or None
+
+
+def _pid_matches_command(pid: int, command: Any) -> bool:
+    # killpg on a recycled pid would signal an innocent process group.
+    # Refuse when /proc says the live process is not what we recorded;
+    # proceed when there is no evidence either way (no /proc, dead pid).
+    if not isinstance(command, (list, tuple)) or not command:
+        return True
+    argv = _pid_cmdline(pid)
+    if argv is None:
+        return True
+    return argv[0] == str(command[0]) or Path(argv[0]).name == Path(str(command[0])).name
 
 
 def _stop_process_group(pid: int) -> None:
