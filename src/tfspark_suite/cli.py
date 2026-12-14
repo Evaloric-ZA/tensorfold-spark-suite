@@ -270,7 +270,8 @@ def cmd_model_status(args: argparse.Namespace) -> int:
 
 def _router_manager(args: argparse.Namespace) -> RouterManager:
     config = Path(args.config) if getattr(args, "config", None) else ROOT / "router.json"
-    return RouterManager(ROOT, config)
+    library_root = getattr(args, "library_root", None)
+    return RouterManager(ROOT, config, library_root=library_root)
 
 
 def cmd_router_list(args: argparse.Namespace) -> int:
@@ -530,6 +531,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     router_parser = commands.add_parser("router", help="route logical models across pinned inference deployments")
     router_parser.add_argument("--config", help="router JSON config (defaults to router.json)")
+    router_parser.add_argument(
+        "--library-root",
+        help="override router.node.library_root; relative paths resolve below the suite root",
+    )
     router_commands = router_parser.add_subparsers(dest="router_command", required=True)
 
     router_list_parser = router_commands.add_parser("list", help="list logical model IDs")

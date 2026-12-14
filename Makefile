@@ -21,6 +21,7 @@ verify:
 	./bin/modelctl list >/dev/null
 	./bin/modelctl verify qwen38-flash-next/tensorfold-current >/dev/null
 	./bin/modelctl verify qwen38-27b/tensorfold-current >/dev/null
+	./bin/tfconvert support >/dev/null
 
 wrappers:
 	$(PYTHON) tools/generate_wrappers.py

@@ -77,11 +77,15 @@ OpenAI-compatible server; any declared Docker image must be pinned by SHA-256
 digest. No shell interpolation is used.
 
 The canonical model library is `router.node.library_root`, initially
-`/opt/tfspark/model-library`. Direct launches receive `HF_HOME` and
-`HF_HUB_CACHE` below that root. Install the configured engine binary and pull
-models into that library before activation. `command` deployments can use
-`{library_root}`, `{model_path}`, `{HOST}`, `{PORT}`, `{deployment_id}`, and
-`{served_name}` placeholders in argv, cwd, and environment values.
+`/opt/tfspark/model-library`. You can keep that root, move it below the suite
+root, or point it anywhere else with an absolute path. At runtime, override it
+with `--library-root` or the `TFSPARK_LIBRARY_ROOT` environment variable; the
+environment variable must be absolute, while the CLI override may be relative to
+the suite root. Direct launches receive `HF_HOME` and `HF_HUB_CACHE` below the
+active library root. Install the configured engine binary and pull models into
+that library before activation. `command` deployments can use `{library_root}`,
+`{model_path}`, `{HOST}`, `{PORT}`, `{deployment_id}`, and `{served_name}`
+placeholders in argv, cwd, and environment values.
 
 The listener is loopback-only by default. Binding a non-loopback address is
 refused unless `router.node.allow_remote_access` is explicitly enabled after
@@ -204,6 +208,26 @@ command and the exact `tensorfold serve` arguments you want. The suite does not
 infer model types or silently download anything at start time. Gated or private
 Hugging Face repositories still need your Hugging Face token in the environment;
 the suite does not read, print, or store that token.
+
+## Checkpoint conversion
+
+`tfconvert` wraps NVIDIA Model Optimizer and `mlx-lm` for safetensors-to-NVFP4
+and safetensors-to-MLX-affine conversion. It also inspects GGUF metadata, but it
+refuses to pretend that arbitrary GGUF files can be losslessly converted back to
+the original HF weights.
+
+```bash
+./bin/tfconvert inspect /data/ai/models/source
+./bin/tfconvert support
+./bin/tfconvert plan /data/ai/models/source --target mlx --output /data/ai/models/source-mlx4
+./bin/tfconvert verify /data/ai/models/source-mlx4 --target mlx \
+  --tensorfold /opt/tfspark/engines/tensorfold-v1.4.2/bin/tensorfold
+```
+
+Conversion does not prove that TensorFold has the model-specific kernels. Use
+the `tensorfold info` admission check and then `modelctl` qualification before
+calling a converted model GB10-ready. See `CONVERSION.md` for NVFP4 calibration,
+MLX family group sizes, local model registration, and the exact support limits.
 
 ## Requirements
 

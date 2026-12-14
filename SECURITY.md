@@ -32,6 +32,10 @@ and do not expose it directly to the Internet.
   hashes; they do not store prompt or completion text.
 - Model deployment recipes pin engine, recipe, checkpoint, container, runtime,
   and qualification values; `modelctl accept` is explicit and reversible.
+- Checkpoint conversion never enables Hugging Face `trust_remote_code` by
+  default, never downloads a calibration dataset implicitly, and never
+  overwrites a nonempty output directory. Conversion receipts contain paths,
+  settings, and tool versions, not calibration text or credentials.
 
 ## SSH workers
 
