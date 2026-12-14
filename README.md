@@ -209,6 +209,26 @@ infer model types or silently download anything at start time. Gated or private
 Hugging Face repositories still need your Hugging Face token in the environment;
 the suite does not read, print, or store that token.
 
+## Checkpoint conversion
+
+`tfconvert` wraps NVIDIA Model Optimizer and `mlx-lm` for safetensors-to-NVFP4
+and safetensors-to-MLX-affine conversion. It also inspects GGUF metadata, but it
+refuses to pretend that arbitrary GGUF files can be losslessly converted back to
+the original HF weights.
+
+```bash
+./bin/tfconvert inspect /data/ai/models/source
+./bin/tfconvert support
+./bin/tfconvert plan /data/ai/models/source --target mlx --output /data/ai/models/source-mlx4
+./bin/tfconvert verify /data/ai/models/source-mlx4 --target mlx \
+  --tensorfold /opt/tfspark/engines/tensorfold-v1.4.2/bin/tensorfold
+```
+
+Conversion does not prove that TensorFold has the model-specific kernels. Use
+the `tensorfold info` admission check and then `modelctl` qualification before
+calling a converted model GB10-ready. See `CONVERSION.md` for NVFP4 calibration,
+MLX family group sizes, local model registration, and the exact support limits.
+
 ## Requirements
 
 - One or two NVIDIA DGX Spark nodes (GB10, `sm_121`), depending on profile.

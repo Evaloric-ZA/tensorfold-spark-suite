@@ -1,0 +1,130 @@
+{
+  "schema_version": 1,
+  "upstream_review": {
+    "tensorfold": {
+      "repo": "https://github.com/ashhart/TensorFold.git",
+      "reviewed_ref": "1ce28b9630b8a76c5a218bcc0b10d3fe15d7537e",
+      "pinned_engine_ref": "4781e2836f6fe6b01ac423480585fc4cad151317"
+    },
+    "modelopt": {
+      "repo": "https://github.com/NVIDIA/TensorRT-Model-Optimizer.git",
+      "reviewed_ref": "4c130937b32259cc3c9b5442a47506d1956d0d6c"
+    },
+    "mlx_lm": {
+      "repo": "https://github.com/ml-explore/mlx-lm.git",
+      "reviewed_ref": "ba37bdb78c9990b248a22a3b9994eb30722ace08"
+    }
+  },
+  "defaults": {
+    "mlx": {
+      "bits": 4,
+      "group_size": 64,
+      "mode": "affine"
+    },
+    "nvfp4": {
+      "recipe": "nvfp4_mlp_only",
+      "calib_size": 128,
+      "calib_seq": 512
+    }
+  },
+  "families": {
+    "qwen3_5": {
+      "title": "Qwen3.5 dense",
+      "targets": {
+        "mlx": {"group_sizes": [64]},
+        "nvfp4": {}
+      }
+    },
+    "qwen3_5_text": {
+      "title": "Qwen3.5 dense text",
+      "targets": {
+        "mlx": {"group_sizes": [64]},
+        "nvfp4": {}
+      }
+    },
+    "qwen3_5_moe": {
+      "title": "Qwen3.5/3.6 MoE",
+      "targets": {
+        "mlx": {"group_sizes": [32]},
+        "nvfp4": {}
+      }
+    },
+    "qwen3_5_moe_text": {
+      "title": "Qwen3.5/3.6 MoE text",
+      "targets": {
+        "mlx": {"group_sizes": [32]},
+        "nvfp4": {}
+      }
+    },
+    "qwen4_exp": {
+      "title": "Qwen Flash Next",
+      "targets": {
+        "mlx": {"group_sizes": [32]},
+        "nvfp4": {}
+      }
+    },
+    "qwen4_exp_text": {
+      "title": "Qwen Flash Next text",
+      "targets": {
+        "mlx": {"group_sizes": [32]},
+        "nvfp4": {}
+      }
+    },
+    "nemotron": {
+      "title": "Nemotron Lightning",
+      "targets": {
+        "mlx": {"group_sizes": [64]},
+        "nvfp4": {}
+      }
+    },
+    "nemotron_h": {
+      "title": "Nemotron H",
+      "targets": {
+        "mlx": {"group_sizes": [64]},
+        "nvfp4": {}
+      }
+    },
+    "gemma4_unified": {
+      "title": "Gemma 4 unified",
+      "targets": {
+        "mlx": {"group_sizes": [64]}
+      }
+    },
+    "lfm2": {
+      "title": "LFM2",
+      "targets": {
+        "mlx": {"group_sizes": [64]}
+      }
+    },
+    "lfm2_moe": {
+      "title": "LFM2 MoE",
+      "targets": {
+        "mlx": {"group_sizes": [64]}
+      }
+    },
+    "glm5_next": {
+      "title": "GLM 5.3 Flash",
+      "targets": {
+        "nvfp4": {}
+      }
+    },
+    "glm5_next_text": {
+      "title": "GLM 5.3 Flash text",
+      "targets": {
+        "nvfp4": {}
+      }
+    },
+    "glm_moe_dsa": {
+      "title": "GLM 5.2",
+      "targets": {
+        "nvfp4": {}
+      }
+    },
+    "dsv4": {
+      "title": "DeepSeek V4 Flash",
+      "targets": {
+        "nvfp4": {}
+      }
+    }
+  }
+}
