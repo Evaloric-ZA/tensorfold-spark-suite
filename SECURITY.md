@@ -76,3 +76,15 @@ git checkout source-lock.json
 If the old model cache was changed rather than only the source pin, restore the
 checkpoint from its original Hugging Face revision or local backup before
 retrying.
+
+
+## Expert streaming addon quarantine
+
+The `tfstream` addon payload is quarantined fail-closed: its patch context
+exists in no upstream TensorFold revision, so `streaming.json` ships every
+profile `enabled: false`, `_validate` admits at most one enabled profile,
+`start` refuses disabled ones, and `make verify` runs
+`tfstream verify-patch`, which must never report a non-applying patch as
+usable. Treat any future `enabled: true` as invalid unless the same commit
+updates `STREAMING.md` with a `verify-patch` pass, passing CUDA host tests
+off/on, a Spark build, and a qualification run.

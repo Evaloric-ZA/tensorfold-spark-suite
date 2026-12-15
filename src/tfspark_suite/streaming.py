@@ -146,8 +146,8 @@ class StreamingManager:
             for key, value in storage.items():
                 if not isinstance(value, (int, float)) or isinstance(value, bool) or value < 0:
                     raise StreamingError(f"{model_id}.storage.{key} must be non-negative")
-        if enabled != 1:
-            raise StreamingError("this addon revision must have exactly one enabled native qualification profile")
+        if enabled > 1:
+            raise StreamingError("this addon revision admits at most one enabled native qualification profile")
 
     @property
     def addon(self) -> Dict[str, Any]:
@@ -268,6 +268,46 @@ class StreamingManager:
         }
         atomic_write_json(self.state_root / "addon-receipt.json", receipt)
         return receipt
+
+    def verify_patch(self) -> Dict[str, Any]:
+        """Check the addon patch against the checked-out pinned source.
+
+        This is the gate the original build skipped: the patch must survive
+        `git apply --check --whitespace=error` at the pinned revision before
+        any profile may be called qualification-ready. Read-only; never
+        mutates the tree; works without the DI test seams.
+        """
+        patch = str(self.config_root / self.addon["patch"])
+        result = {
+            "addon": self.addon["id"],
+            "engine_revision": self.addon["engine_revision"],
+            "source": str(self.source_dir),
+            "checked": False,
+            "applies": False,
+        }
+        if not self.source_dir.is_dir():
+            result["detail"] = "pinned source not synced; run tfstream sync first"
+            return result
+        head = subprocess.run(
+            ["git", "-C", str(self.source_dir), "rev-parse", "HEAD"],
+            capture_output=True, text=True,
+        )
+        revision = head.stdout.strip()
+        if head.returncode != 0 or revision != self.addon["engine_revision"]:
+            result["detail"] = (
+                f"source checkout is {revision or 'unreadable'}, "
+                f"expected {self.addon['engine_revision']}"
+            )
+            return result
+        check = subprocess.run(
+            ["git", "-C", str(self.source_dir), "apply", "--check",
+             "--whitespace=error", patch],
+            capture_output=True, text=True,
+        )
+        result["checked"] = True
+        result["applies"] = check.returncode == 0
+        result["detail"] = (check.stderr or check.stdout).strip() or "patch applies cleanly"
+        return result
 
     def preflight(self, model_id: str, phase: str = "build", enforce: bool = True) -> Dict[str, Any]:
         model = self.model(model_id)

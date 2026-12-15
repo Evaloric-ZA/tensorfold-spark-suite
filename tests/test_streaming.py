@@ -32,9 +32,18 @@ class NativeStreamingTests(unittest.TestCase):
             self.calls.append((list(command), kwargs))
             return 0
 
+        # Lifecycle behaviour is tested against an enabled fixture built from
+        # the committed config; the committed quarantine itself is asserted
+        # by RealStreamingConfigTests, so the two cannot drift apart.
+        data = json.loads((ROOT / "streaming.json").read_text(encoding="utf-8"))
+        data["addon"]["patch"] = str(ROOT / data["addon"]["patch"])
+        data["models"][QWEN]["enabled"] = True
+        fixture = self.root / "streaming.json"
+        fixture.write_text(json.dumps(data), encoding="utf-8")
+
         self.manager = StreamingManager(
             root=self.root,
-            config_path=ROOT / "streaming.json",
+            config_path=fixture,
             lock_path=ROOT / "source-lock.json",
             state_root=self.root / "state",
             runner=runner,
@@ -129,6 +138,61 @@ class NativeStreamingTests(unittest.TestCase):
         self.assertIn("residentTotal", patch)
         self.assertNotIn("STBLarge", patch)
         self.assertNotIn("stblarge", patch)
+
+
+class RealStreamingConfigTests(unittest.TestCase):
+    """Assertions on the committed streaming.json as shipped."""
+
+    def manager(self):
+        return StreamingManager(
+            root=ROOT,
+            config_path=ROOT / "streaming.json",
+            lock_path=ROOT / "source-lock.json",
+            state_root=ROOT / "state" / "tfstream-test",
+        )
+
+    def test_committed_config_is_fully_quarantined(self):
+        manager = self.manager()
+        for model_id, model in manager.data["models"].items():
+            self.assertFalse(
+                model["enabled"],
+                f"{model_id} was re-enabled; only a patch that survives "
+                "verify_patch (see STREAMING.md) may justify enabling it",
+            )
+
+    def test_zero_enabled_profiles_validates_but_serve_refuses(self):
+        manager = self.manager()
+        with self.assertRaisesRegex(StreamingError, "disabled"):
+            manager.serve_command(QWEN)
+
+    def test_two_enabled_profiles_are_rejected(self):
+        data = json.loads((ROOT / "streaming.json").read_text(encoding="utf-8"))
+        data["addon"]["patch"] = str(ROOT / data["addon"]["patch"])
+        # Both enabled rows must be admitted by the family gate, otherwise
+        # the qwen4_exp-only admission would mask the enabled-count rule.
+        second = dict(data["models"][QWEN])
+        second["enabled"] = True
+        data["models"][QWEN]["enabled"] = True
+        data["models"][QWEN + "-clone"] = second
+        with tempfile.TemporaryDirectory() as temp:
+            fixture = Path(temp) / "streaming.json"
+            fixture.write_text(json.dumps(data), encoding="utf-8")
+            with self.assertRaisesRegex(StreamingError, "at most one"):
+                StreamingManager(
+                    root=ROOT,
+                    config_path=fixture,
+                    lock_path=ROOT / "source-lock.json",
+                    state_root=Path(temp) / "state",
+                )
+
+    def test_verify_patch_never_reports_a_broken_patch_as_usable(self):
+        result = self.manager().verify_patch()
+        self.assertTrue(result["checked"] or "not synced" in result["detail"])
+        if result["checked"]:
+            # Evidence for the STREAMING.md quarantine: the authored patch has
+            # no context in the pinned tree. If this ever flips to True, the
+            # patch rewrite landed and re-enabling becomes defensible.
+            self.assertFalse(result["applies"], result["detail"])
 
 
 if __name__ == "__main__":

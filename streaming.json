@@ -17,8 +17,8 @@
   "models": {
     "qwen3.8-flash-next-nvfp4-stream": {
       "title": "Qwen3.8 Flash Next NVFP4 with TensorFold layer-major expert streaming",
-      "enabled": true,
-      "support_status": "native-addon-ready-for-gb10-qualification",
+      "enabled": false,
+      "support_status": "quarantined: addon patch does not apply to the pinned TensorFold source and its context lines exist in no upstream revision; rewrite required, see STREAMING.md",
       "format": "nvfp4",
       "model_type": "qwen4_exp",
       "checkpoint_repository": "nvidia/Qwen3.8-Flash-Next-FP4-Local",
@@ -37,6 +37,7 @@
       },
       "qualification": "experimental",
       "notes": [
+        "Quarantined 2026-12-15: git apply --check fails every hunk at the pinned revision and git log -S finds none of the patch context lines in any upstream commit; see STREAMING.md before re-enabling.",
         "Uses the same pinned checkpoint as the existing Qwen Flash Next deployment.",
         "The addon is opt-in and builds a separate engine; existing engines and recipes are unchanged.",
         "No throughput or token-parity claim is made before DGX Spark qualification."

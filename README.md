@@ -374,3 +374,14 @@ compare synced checkouts against their pins are skipped.
 - Do not reuse a model cache directory across checkpoint revisions unless the
   recipe explicitly supports it.
 - For remote access, use a firewall, SSH tunnel, or the recipe's API-key mode.
+
+## Expert streaming lane (`tfstream`)
+
+`bin/tfstream` manages the opt-in TensorFold-native layer-major expert
+streaming addon for GB10 (`streaming.json`, `addons/tensorfold-expert-stream/`).
+It is a separate engine build behind `TF_FLASHNEXT_STREAM_EXPERTS`; existing
+recipes are untouched. As of 2026-12-15 every profile is quarantined
+(`enabled: false`) because the authored Zig patch does not apply to the
+pinned engine revision; see `STREAMING.md` for the forensics, the rebase
+anchor map, and the gates (`tfstream verify-patch`, enforced by `make
+verify`) that must pass before any profile is enabled.

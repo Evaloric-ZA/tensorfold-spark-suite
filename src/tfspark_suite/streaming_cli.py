@@ -27,6 +27,7 @@ def build_parser() -> argparse.ArgumentParser:
     commands.add_parser("sync", help="materialize the pinned TensorFold source")
     apply_parser = commands.add_parser("apply", help="apply the native addon to the pinned source")
     apply_parser.add_argument("--reverse", action="store_true", help="reverse the addon patch")
+    commands.add_parser("verify-patch", help="check the addon patch against the pinned source (read-only)")
     for name, help_text in (
         ("plan", "print native patch, test, build, and serve plans without running them"),
         ("preflight", "check native build or serving prerequisites"),
@@ -59,7 +60,7 @@ def main(argv: Optional[list[str]] = None) -> int:
                 "models": {
                     model_id: {
                         "format": model["format"],
-                        "status": "native-addon-ready" if model["enabled"] else "blocked",
+                        "status": "enabled" if model["enabled"] else "blocked",
                         "support_status": model["support_status"],
                     }
                     for model_id, model in sorted(manager.data["models"].items())
@@ -69,6 +70,8 @@ def main(argv: Optional[list[str]] = None) -> int:
             result = manager.sync()
         elif args.command == "apply":
             result = manager.apply(reverse=args.reverse)
+        elif args.command == "verify-patch":
+            result = manager.verify_patch()
         elif args.command == "plan":
             result = manager.plan(args.model_id)
         elif args.command == "preflight":
