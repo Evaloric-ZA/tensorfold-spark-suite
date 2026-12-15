@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "addon": {
+    "id": "tensorfold-expert-stream",
+    "revision": 1,
+    "source_id": "ashhart-tensorfold-v1.4.2",
+    "engine_repository": "https://github.com/ashhart/TensorFold.git",
+    "engine_revision": "4781e2836f6fe6b01ac423480585fc4cad151317",
+    "patch": "addons/tensorfold-expert-stream/tensorfold-expert-stream.patch",
+    "build_command": ["zig", "build", "-Dgpu=spark", "-Dnvcc=/usr/local/cuda/bin/nvcc"],
+    "binary_relative": "zig-out/native/bin/tensorfold-native",
+    "environment": {
+      "TF_FLASHNEXT_STREAM_EXPERTS": "1",
+      "TF_LOAD_DIRECT": "1"
+    }
+  },
+  "models": {
+    "qwen3.8-flash-next-nvfp4-stream": {
+      "title": "Qwen3.8 Flash Next NVFP4 with TensorFold layer-major expert streaming",
+      "enabled": true,
+      "support_status": "native-addon-ready-for-gb10-qualification",
+      "format": "nvfp4",
+      "model_type": "qwen4_exp",
+      "checkpoint_repository": "nvidia/Qwen3.8-Flash-Next-FP4-Local",
+      "checkpoint_revision": "b9ce18a6887e18c089fdea8509a33e63429a3300",
+      "model_dir": "/opt/tfspark/model-library/Qwen3.8-Flash-Next-FP4-Local",
+      "served_name": "Qwen3.8-Flash-Next-Stream",
+      "host": "127.0.0.1",
+      "port": 8890,
+      "parallel": 1,
+      "context_tokens": 65536,
+      "storage": {"download_gb": 106, "reserve_gb": 32},
+      "layout": {
+        "engine": "TensorFold native mixed.load and NVFP4 CUDA kernels",
+        "residency": "one decoder MoE layer at a time; dense operators and MTP remain on their normal paths",
+        "checkpoint_conversion": "none"
+      },
+      "qualification": "experimental",
+      "notes": [
+        "Uses the same pinned checkpoint as the existing Qwen Flash Next deployment.",
+        "The addon is opt-in and builds a separate engine; existing engines and recipes are unchanged.",
+        "No throughput or token-parity claim is made before DGX Spark qualification."
+      ]
+    },
+    "deepseek-v4.1-flash-1214-nvfp4-stream": {
+      "title": "DeepSeek V4.1 Flash 1214 LibertAI NVFP4 TensorFold streaming adapter recipe",
+      "enabled": false,
+      "support_status": "adapter-required: pinned TensorFold has no admitted DeepSeek-V4.1-1214 NVFP4/MXFP4-Engram streaming path",
+      "format": "nvfp4",
+      "model_type": "deepseek_v41",
+      "checkpoint_repository": "LibertAIDAI/DeepSeek-V4.1-Flash-1214-NVFP4",
+      "checkpoint_revision": "cfb4d6faf18e4cd5738649c5b4e941d691ef8f79",
+      "model_dir": "/opt/tfspark/model-library/DeepSeek-V4.1-Flash-1214-NVFP4",
+      "served_name": "DeepSeek-V4.1-Flash-1214-Stream",
+      "host": "127.0.0.1",
+      "port": 8891,
+      "parallel": 1,
+      "context_tokens": 65536,
+      "storage": {"download_gb": 429, "reserve_gb": 100},
+      "layout": {
+        "routed_experts": "NVFP4 E2M1 codes, E4M3 scales per 16, FP32 weight_scale_2; source 4-bit codes preserved",
+        "activation_mode": "W4A16; every routed-expert input_scale is the 1.0 sentinel, not calibration",
+        "required_moe_backend": "marlin",
+        "forbidden_moe_backends": ["flashinfer_cutlass", "flashinfer_trtllm"],
+        "engram": "MXFP4 E2M1 with E8M0 scales per 32 at layers 1 and 14",
+        "adapter_acceptance": "native loader and kernels must explicitly accept W4A16 NVFP4 experts plus MXFP4 Engram tables"
+      },
+      "qualification": "experimental",
+      "notes": [
+        "This is a fail-closed native adapter recipe, not a runnable claim.",
+        "Do not force W4A4 or reuse 1017 activation calibration scales.",
+        "Enable only after native output parity, Engram, long-context, memory and stability tests pass on GB10."
+      ]
+    },
+    "deepseek-v4.1-flash-1214-mlx-stream": {
+      "title": "DeepSeek V4.1 Flash 1214 MLX TensorFold streaming adapter recipe",
+      "enabled": false,
+      "support_status": "adapter-required: no qualified DeepSeek-V4.1-1214 MLX-affine CUDA expert-streaming path was found",
+      "format": "mlx",
+      "model_type": "deepseek_v41",
+      "checkpoint_repository": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+      "checkpoint_revision": "8108c1f477ea07125394e8be834696f6f9b13cfe",
+      "model_dir": "/opt/tfspark/model-library/DeepSeek-V4.1-Flash-1214-MLX",
+      "served_name": "DeepSeek-V4.1-Flash-1214-MLX-Stream",
+      "host": "127.0.0.1",
+      "port": 8892,
+      "parallel": 1,
+      "context_tokens": 65536,
+      "storage": {"download_gb": 510, "converted_gb": 300, "reserve_gb": 100},
+      "layout": {
+        "conversion_candidate": "4-bit MLX affine; the eventual TensorFold loader must select the admitted group size",
+        "required_gate": "tfconvert followed by tensorfold info and output parity against the admitted baseline",
+        "adapter_acceptance": "native CUDA loader and layer streaming must support DeepSeek-V4.1 MLX-affine experts and Engrams"
+      },
+      "qualification": "experimental",
+      "notes": [
+        "No MLX bits/group-size combination is presented as qualified without a loader that admits it.",
+        "The recipe remains disabled until native kernels and the disk-resident expert path exist."
+      ]
+    }
+  }
+}

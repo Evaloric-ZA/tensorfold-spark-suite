@@ -1,0 +1,399 @@
+--- a/zig/src/families/flashnext/cuda_prompt_load.zig
++++ b/zig/src/families/flashnext/cuda_prompt_load.zig
+@@ -432,7 +432,10 @@
+         defer gpa.free(tffpw_path);
+         native_experts = try @import("cuda_tfq3.zig").loadMixedRank(gpa, driver, store, mlp_root, tffpw_path, try @import("cuda_tfq3.zig").expectedLayer(root), world, rank, cut != null);
+     } else if (store.has(try std.fmt.bufPrint(&buf, "{s}.experts.0.gate_proj.weight", .{mlp_root})) or store.has(try std.fmt.bufPrint(&buf, "{s}.experts.gate_up_proj", .{mlp_root}))) {
+-        native_experts = try mixed.load(gpa, driver, store, mlp_root, world, rank, cut != null);
++        // Opt-in layer streaming defers only this published ModelOpt path. Every
++        // other quantization and every default load keeps its original behavior.
++        if (!try @import("cuda_expert_stream.zig").requested())
++            native_experts = try mixed.load(gpa, driver, store, mlp_root, world, rank, cut != null);
+     } else {
+         if (world != 1 or rank != 0) return error.UnsupportedQuantization;
+         const legacy = legacy_block: {
+--- a/zig/src/families/flashnext/cuda_prompt.zig
++++ b/zig/src/families/flashnext/cuda_prompt.zig
+@@ -109,6 +109,7 @@
+     eos: i64,
+     layers: [layers_n]Layer,
+     n_layers: usize,
++    expert_stream: ?*@import("cuda_expert_stream.zig").NativeCache = null,
+     batch_k: batch.Kernels,
+     /// The n-gram table, open for the engine's life (the batched pass gathers its rows from it).
+     ngram: ple.Ngram,
+@@ -226,6 +227,27 @@
+         e.heads = e.layers[0].heads;
+         for (e.layers[0..e.n_layers]) |*l| if (!l.heads.eql(e.heads)) return error.UnexpectedTensor;
+         if (learned > 0) std.log.info("flashnext: the folder's Living Weights pockets hold {d} learned neurons beside the shared experts", .{learned});
++        if (try @import("cuda_expert_stream.zig").requested()) {
++            if (world != 1) return error.StreamRequiresSingleRank;
++            const cache = try gpa.create(@import("cuda_expert_stream.zig").NativeCache);
++            cache.* = .{
++                .gpa = gpa,
++                .driver = driver,
++                .compute = stream,
++                .store = &e.store,
++                .layers = e.layers[0..e.n_layers],
++                .world = world,
++                .rank = rank,
++                .split = try @import("cuda_dense_split.zig").applies(&e.store, world),
++                .expected_shared = e.widths.shared,
++            };
++            e.expert_stream = cache;
++            errdefer if (e.expert_stream) |active| {
++                active.deinit();
++                gpa.destroy(active);
++            };
++            std.log.info("flashnext: opt-in layer-major NVFP4 expert streaming; one decoder MoE layer resident", .{});
++        }
+         e.store.loaded(); // every layer is on the device: no pinned staging, borrowed plane or open shard while serving
+         e.ngram = try ple.Ngram.init(gpa, io, e.model_dir);
+         errdefer e.ngram.deinit();
+@@ -257,6 +279,10 @@
+         if (e.scores) |*b| b.free();
+         e.batch_k.deinit();
+         e.ngram.deinit();
++        if (e.expert_stream) |cache| {
++            cache.deinit();
++            e.gpa.destroy(cache);
++        }
+         for (e.layers[0..e.n_layers]) |*l| l.free(e.gpa);
+         e.head_q.free();
+         e.mixer.free();
+@@ -297,7 +323,7 @@
+     /// The resident weights a pass reads, with the taught layers' pockets.
+     pub fn model(e: *Engine) batch.Model {
+         const m = e.pockets.mask();
+-        return .{ .table_w = e.table.w.ptr, .table_s = e.table.s.ptr, .table_b = e.table.b.ptr, .table_dense = e.table.dense, .collective = e.collective, .layers = e.layers[0..e.n_layers], .mixer = e.mixer, .head = e.head_q, .ngram = &e.ngram, .pocket = if (m != 0) .{ .ctx = e, .add = servePocket, .layers = m } else null, .loop = if (e.loop_adapter) |*la| la else null };
++        return .{ .table_w = e.table.w.ptr, .table_s = e.table.s.ptr, .table_b = e.table.b.ptr, .table_dense = e.table.dense, .collective = e.collective, .layers = e.layers[0..e.n_layers], .mixer = e.mixer, .head = e.head_q, .ngram = &e.ngram, .pocket = if (m != 0) .{ .ctx = e, .add = servePocket, .layers = m } else null, .loop = if (e.loop_adapter) |*la| la else null, .expert_stream = e.expert_stream };
+     }
+ 
+     /// The weights a pass of streams that read the model as shipped reads (untaught): the pockets left out.
+--- a/zig/src/families/flashnext/cuda_batch.zig
++++ b/zig/src/families/flashnext/cuda_batch.zig
+@@ -960,6 +960,9 @@
+                 ((self.hooks.streams != 0 or self.hooks.keep_tail) and self.hooks.logits != .all and std.meta.eql(next_keep, HcKeep{}));
+             self.defer_moe_ar2 = keep.moe_branch == 0 and self.addAt(layer) == null and !next_fuses and next_wb_all and
+                 dims == 2048 and streams == 4 and (if (self.m.collective) |c| c.canAr2HcWb(n) else false);
++            // Only now does the layer need its MoE payloads. An unread tail never
++            // loads them; all earlier work uses the normally resident operators.
++            if (self.m.expert_stream) |stream| try stream.ensure(layer);
+             try self.moeBlockKeep(lw, keep);
+             self.defer_moe_ipc = false;
+             self.defer_moe_ar2 = false;
+--- a/zig/src/families/flashnext/cuda_batch_state.zig
++++ b/zig/src/families/flashnext/cuda_batch_state.zig
+@@ -627,6 +627,8 @@
+     pocket: ?MoeAdd = null,
+     /// Optional Looped Qwen4 recurrent-depth adapter (null: stock 1-pass).
+     loop: ?*const loop.Adapter = null,
++    /// Optional layer-major MoE residency (null: every expert stays resident).
++    expert_stream: ?*@import("cuda_expert_stream.zig").NativeCache = null,
+ };
+ 
+ /// The rows' n-gram embeddings, gathered on a host thread while the GPU embeds and runs layer 0.
+--- a/zig/src/families/flashnext/cuda_rank_memory.zig
++++ b/zig/src/families/flashnext/cuda_rank_memory.zig
+@@ -8,6 +8,10 @@
+ 
+ pub fn estimate(a: std.mem.Allocator, io: std.Io, dir: []const u8, world: usize, rank: usize) !u64 {
+     if ((world != 1 and world != 2 and world != 4) or rank >= world) return error.BadRank;
++    const stream = @import("cuda_expert_stream.zig");
++    const stream_enabled = try stream.requested();
++    if (stream_enabled and world != 1) return error.StreamRequiresSingleRank;
++    var stream_layers: [wt.layers_n]u64 = @splat(0);
+     var store = try wt.Store.open(a, io, dir);
+     defer store.deinit();
+     const split = try dense_split.applies(&store, world);
+@@ -25,10 +29,28 @@
+         defer file.close(io);
+         var tensors = file.names.iterator();
+         while (tensors.next()) |tensor| {
+-            total = try std.math.add(u64, total, try tensorBytes(tensor.key_ptr.*, tensor.value_ptr.*, world, rank, split));
++            const name = tensor.key_ptr.*;
++            const bytes = try tensorBytes(name, tensor.value_ptr.*, world, rank, split);
++            if (stream_enabled and stream.streamedMoe(name)) {
++                const layer = stream.decoderLayer(name) orelse return error.UnexpectedTensor;
++                if (layer >= stream_layers.len) return error.UnexpectedTensor;
++                stream_layers[layer] = try std.math.add(u64, stream_layers[layer], bytes);
++            } else {
++                total = try std.math.add(u64, total, bytes);
++            }
+         }
+     }
++    if (stream_enabled) {
++        return residentTotal(total, &stream_layers, @import("cuda_modelopt_threads.zig").staging_bytes);
++    }
+     return total;
++}
++
++/// Dense bytes plus the largest deferred MoE layer and its pinned loader stage.
++pub fn residentTotal(dense: u64, layers: []const u64, staging: u64) !u64 {
++    var largest: u64 = 0;
++    for (layers) |bytes| largest = @max(largest, bytes);
++    return std.math.add(u64, dense, try std.math.add(u64, largest, staging));
+ }
+ 
+ fn tensorBytes(name: []const u8, e: Entry, world: usize, rank: usize, split: bool) !u64 {
+@@ -66,6 +88,12 @@
+         if (std.mem.endsWith(u8, name, suffix)) return true;
+     }
+     return false;
++}
++
++test "streaming admission prices the largest deferred layer, not the whole expert set" {
++    const layers = [_]u64{ 500, 300, 900, 400 };
++    try std.testing.expectEqual(@as(u64, 1010), try residentTotal(100, &layers, 10));
++    try std.testing.expectEqual(@as(u64, 110), try residentTotal(100, &.{}, 10));
+ }
+ 
+ test "rank estimates partition routed storage while retaining replicated and rank-zero shared operators" {
+--- a/zig/src/families/flashnext/cuda_expert_stream.zig
++++ b/zig/src/families/flashnext/cuda_expert_stream.zig
+@@ -0,0 +1,245 @@
++//! Opt-in, layer-major NVFP4 expert residency for one CUDA rank.
++//!
++//! Dense operators stay loaded through the normal TensorFold path. Only the
++//! decoder's routed and shared MoE projections are deferred. Each layer is
++//! loaded by the existing `mixed.load` implementation, so its published NVFP4
++//! codes, scales, packing and kernels are unchanged. Eviction synchronizes the
++//! compute stream before device buffers are released.
++const std = @import("std");
++const cuda = @import("cuda");
++const wt = @import("cuda_prompt_wt.zig");
++const load = @import("cuda_prompt_load.zig");
++const mixed = @import("cuda_mixed_experts.zig");
++const environment = @import("sys").environment;
++
++pub fn parseRequested(value: ?[]const u8) !bool {
++    return environment.value(bool, "TF_FLASHNEXT_STREAM_EXPERTS", value, false);
++}
++
++pub fn requested() !bool {
++    return environment.read(bool, "TF_FLASHNEXT_STREAM_EXPERTS", false);
++}
++
++/// The decoder layer named by either accepted safetensors prefix, excluding MTP.
++pub fn decoderLayer(name: []const u8) ?usize {
++    if (std.mem.startsWith(u8, name, "mtp.") or std.mem.startsWith(u8, name, "language_model.mtp.")) return null;
++    const prefixes = [_][]const u8{ "model.language_model.layers.", "language_model.model.layers." };
++    for (prefixes) |prefix| {
++        if (!std.mem.startsWith(u8, name, prefix)) continue;
++        const rest = name[prefix.len..];
++        const end = std.mem.indexOfScalar(u8, rest, '.') orelse return null;
++        return std.fmt.parseInt(usize, rest[0..end], 10) catch null;
++    }
++    return null;
++}
++
++/// MoE payloads deferred by the layer cache. Router and shared-gate tensors
++/// remain resident because routing happens before the expert layer is needed.
++pub fn streamedMoe(name: []const u8) bool {
++    if (decoderLayer(name) == null) return false;
++    return std.mem.indexOf(u8, name, ".mlp.experts.") != null or
++        std.mem.indexOf(u8, name, ".mlp.shared_expert.") != null;
++}
++
++pub const NativeLoader = struct {
++    pub fn sync(compute: *cuda.Stream) !void {
++        try compute.synchronize();
++    }
++
++    pub fn free(owned: *mixed.Owned) void {
++        owned.free();
++    }
++
++    pub fn load(
++        gpa: std.mem.Allocator,
++        driver: *cuda.Driver,
++        store: *wt.Store,
++        prefix: []const u8,
++        world: usize,
++        rank: usize,
++        split: bool,
++        expected_shared: usize,
++    ) !mixed.Owned {
++        var owned = try mixed.load(gpa, driver, store, prefix, world, rank, split);
++        errdefer owned.free();
++        if (owned.shared_width != expected_shared) return error.UnexpectedTensor;
++        return owned;
++    }
++};
++
++pub fn Cache(comptime Loader: type) type {
++    return struct {
++        const Self = @This();
++
++        gpa: std.mem.Allocator,
++        driver: *cuda.Driver,
++        compute: *cuda.Stream,
++        store: *wt.Store,
++        layers: []load.Layer,
++        world: usize,
++        rank: usize,
++        split: bool,
++        expected_shared: usize,
++        current: ?usize = null,
++        loads: u64 = 0,
++        evictions: u64 = 0,
++
++        fn evict(self: *Self) void {
++            const old = self.current orelse return;
++            if (self.layers[old].native_experts) |*owned| Loader.free(owned);
++            self.layers[old].native_experts = null;
++            self.current = null;
++            self.evictions += 1;
++        }
++
++        pub fn ensure(self: *Self, layer: usize) !void {
++            if (layer >= self.layers.len) return error.InvalidLayer;
++            if (self.current == layer and self.layers[layer].native_experts != null) return;
++            if (self.current != null) try Loader.sync(self.compute);
++            self.evict();
++            var buf: [96]u8 = undefined;
++            const prefix = try std.fmt.bufPrint(&buf, "language_model.model.layers.{d}.mlp", .{layer});
++            const owned = try Loader.load(
++                self.gpa,
++                self.driver,
++                self.store,
++                prefix,
++                self.world,
++                self.rank,
++                self.split,
++                self.expected_shared,
++            );
++            self.layers[layer].native_experts = owned;
++            self.current = layer;
++            self.loads += 1;
++        }
++
++        pub fn deinit(self: *Self) void {
++            if (self.current != null) Loader.sync(self.compute) catch {};
++            self.evict();
++            self.store.dropStaging();
++        }
++    };
++}
++
++pub const NativeCache = Cache(NativeLoader);
++
++const FakeLoader = struct {
++    var loads: usize = 0;
++    var frees: usize = 0;
++    var syncs: usize = 0;
++    var fail_load: bool = false;
++
++    fn reset() void {
++        loads = 0;
++        frees = 0;
++        syncs = 0;
++        fail_load = false;
++    }
++
++    pub fn sync(compute: *cuda.Stream) !void {
++        _ = compute;
++        syncs += 1;
++    }
++
++    pub fn free(owned: *mixed.Owned) void {
++        _ = owned;
++        frees += 1;
++    }
++
++    pub fn load(
++        gpa: std.mem.Allocator,
++        driver: *cuda.Driver,
++        store: *wt.Store,
++        prefix: []const u8,
++        world: usize,
++        rank: usize,
++        split: bool,
++        expected_shared: usize,
++    ) !mixed.Owned {
++        _ = gpa;
++        _ = driver;
++        _ = store;
++        _ = prefix;
++        _ = split;
++        if (fail_load) return error.FakeLoadFailed;
++        loads += 1;
++        return .{
++            .experts = undefined,
++            .shared = undefined,
++            .rank = rank,
++            .world = world,
++            .shared_width = expected_shared,
++        };
++    }
++};
++
++fn fakeCache(layers: []load.Layer, driver: *cuda.Driver, compute: *cuda.Stream, store: *wt.Store) Cache(FakeLoader) {
++    return .{
++        .gpa = std.testing.allocator,
++        .driver = driver,
++        .compute = compute,
++        .store = store,
++        .layers = layers,
++        .world = 1,
++        .rank = 0,
++        .split = false,
++        .expected_shared = 640,
++    };
++}
++
++test "one-layer cache reuses a hit and synchronizes before every eviction" {
++    FakeLoader.reset();
++    var driver: cuda.Driver = undefined;
++    var compute: cuda.Stream = undefined;
++    var store: wt.Store = undefined;
++    var layers: [2]load.Layer = undefined;
++    for (&layers) |*layer| layer.native_experts = null;
++    var cache = fakeCache(&layers, &driver, &compute, &store);
++    try cache.ensure(0);
++    try cache.ensure(0);
++    try std.testing.expectEqual(@as(usize, 1), FakeLoader.loads);
++    try std.testing.expectEqual(@as(usize, 0), FakeLoader.frees);
++    try cache.ensure(1);
++    try std.testing.expectEqual(@as(usize, 2), FakeLoader.loads);
++    try std.testing.expectEqual(@as(usize, 1), FakeLoader.frees);
++    try std.testing.expectEqual(@as(usize, 1), FakeLoader.syncs);
++    try std.testing.expect(layers[0].native_experts == null);
++    try std.testing.expect(layers[1].native_experts != null);
++    cache.deinit();
++    try std.testing.expectEqual(@as(usize, 2), FakeLoader.frees);
++    try std.testing.expectEqual(@as(usize, 2), FakeLoader.syncs);
++    try std.testing.expect(layers[1].native_experts == null);
++}
++
++test "a failed replacement leaves no stale layer or double free" {
++    FakeLoader.reset();
++    var driver: cuda.Driver = undefined;
++    var compute: cuda.Stream = undefined;
++    var store: wt.Store = undefined;
++    var layers: [2]load.Layer = undefined;
++    for (&layers) |*layer| layer.native_experts = null;
++    var cache = fakeCache(&layers, &driver, &compute, &store);
++    try cache.ensure(0);
++    FakeLoader.fail_load = true;
++    try std.testing.expectError(error.FakeLoadFailed, cache.ensure(1));
++    try std.testing.expect(cache.current == null);
++    try std.testing.expect(layers[0].native_experts == null);
++    try std.testing.expect(layers[1].native_experts == null);
++    cache.deinit();
++    try std.testing.expectEqual(@as(usize, 1), FakeLoader.frees);
++}
++
++test "stream option and decoder tensor classification are fail closed" {
++    try std.testing.expect(!(try parseRequested(null)));
++    try std.testing.expect(try parseRequested("1"));
++    try std.testing.expect(!(try parseRequested("0")));
++    try std.testing.expectError(error.InvalidEnvironment, parseRequested("maybe"));
++    try std.testing.expectEqual(@as(?usize, 7), decoderLayer("model.language_model.layers.7.mlp.experts.0.gate_proj.weight"));
++    try std.testing.expectEqual(@as(?usize, 7), decoderLayer("language_model.model.layers.7.mlp.shared_expert.down_proj.weight"));
++    try std.testing.expect(decoderLayer("mtp.layers.0.mlp.experts.0.gate_proj.weight") == null);
++    try std.testing.expect(streamedMoe("model.language_model.layers.7.mlp.experts.0.gate_proj.weight"));
++    try std.testing.expect(streamedMoe("model.language_model.layers.7.mlp.shared_expert.down_proj.weight"));
++    try std.testing.expect(!streamedMoe("model.language_model.layers.7.mlp.gate.weight"));
++    try std.testing.expect(!streamedMoe("model.language_model.layers.7.mlp.shared_expert_gate.weight"));
++}
