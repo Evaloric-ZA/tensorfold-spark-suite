@@ -139,6 +139,24 @@ Related TensorFold-native recipes that are intentionally excluded here:
 native engine. Superseded, non-TensorFold, and TP>2 recipes are outside this
 suite. See `ENGINE_MATRIX.md` for exact engine pins and exclusions.
 
+### Research status and non-included candidates
+
+Research-only candidates are not launch profiles, router backends, or qualified
+deployments. They are not present in `recipes.json`, `source-lock.json`, or
+`router.json`. The current research report covers DeepSeek V4.1 Flash 1214 on
+one Spark, Inkling-Small alternatives, and a budgeted EXL3 routed-expert
+streaming design:
+
+`docs/research/miaai-tensorfold-single-spark.md`
+
+In particular, the MiaAI-Lab `DeepSeek-V4.1-Flash-1214-One-DGX-Spark` recipe is
+a research candidate. It uses a prequantized EXL3 safetensors checkpoint and a
+family-specific TensorFold patch stack; it does not use GGUF or the `tfconvert`
+ModelOpt/MLX path. GGUF alternatives discussed in that report belong to separate
+llama.cpp or other non-TensorFold runtimes. This suite does not include or
+launch them. See `CONVERSION.md` and `ENGINE_MATRIX.md` for the exact support
+boundaries.
+
 `glm-5.3-flash-1210-single` and `glm-5.3-flash-1210-tp2` use the 1210
 checkpoint's DFlash2 drafter, pinned to
 `incoai/GLM-5.3-Flash-DFlash2@bf582e4eacc1810f76656d1811693ff6c6737d2a`. That

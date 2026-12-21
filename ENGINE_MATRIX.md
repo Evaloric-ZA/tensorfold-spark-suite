@@ -19,6 +19,16 @@ it is not a claim that every recipe below has been rebased onto that release.
 | `qwen4-35b-fp8-single` | `MiaAI-Lab/Qwen4-35B-FP8-DGX-Spark @ 9d5ad0d9143afea23876a37e557eddc2b4670fc4` | TensorFold 1.3.8 source snapshot embedded in that recipe, built by its Docker flow |
 | upstream channel | not a launch profile | `ashhart/TensorFold v1.4.2 @ 4781e2836f6fe6b01ac423480585fc4cad151317` |
 
+## Research-only candidates
+
+The following repository is documented in `docs/research/miaai-tensorfold-single-spark.md` but is not a launch profile and must not be selected or deployed through the suite until it is imported, verified, and explicitly added to `recipes.json`, `source-lock.json`, and `router.json`:
+
+| Candidate | Candidate pin | Engine requirement | Status |
+|---|---|---|---|
+| `DeepSeek-V4.1-Flash-1214-One-DGX-Spark` | [`b08c3201e943558f85cfce5b90d933b53051b542`](https://github.com/MiaAI-Lab/DeepSeek-V4.1-Flash-1214-One-DGX-Spark) | `ashhart/TensorFold @ 83b5b7f186570f74066f31454b43f499d54a8628` plus the recipe's 102-patch stack | Research-only; not hardware-qualified here; not in source-lock, launch profiles, or router backends |
+
+This candidate uses a prequantized EXL3 safetensors checkpoint with TensorFold's native DeepSeek support. It does not use GGUF, and it is not converted by `tfconvert`. The GGUF routes discussed in the research report use separate llama.cpp-family backends and remain outside this suite.
+
 ## Exclusions
 
 | Repository | Reason |

@@ -14,6 +14,7 @@ model-specific inference kernels are separate requirements.
 |---|---|---|
 | Complete Hugging Face safetensors directory | NVFP4 | Calibrated ModelOpt conversion on a CUDA host |
 | Complete Hugging Face safetensors directory | MLX affine | Real `mlx-lm` conversion, normally run on a Mac |
+| Complete Hugging Face safetensors directory | EXL3 `mul1`/EAQ | Not supported by `tfconvert`; use the checkpoint shipped by the applicable recipe, such as the DeepSeek V4.1 Flash 1214 one-Spark research recipe |
 | GGUF | Inspection | Supported, including architecture and tensor count |
 | GGUF | NVFP4 or MLX | Refused: use the original HF checkpoint; generic lossless GGUF dequantization is not available |
 
