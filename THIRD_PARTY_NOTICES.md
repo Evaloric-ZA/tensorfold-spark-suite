@@ -24,6 +24,15 @@ Other engines referenced by recipe configuration, including family-specific
 TensorFold forks, retain their own license and notices in their upstream
 repositories. The suite does not modify those repositories.
 
+## Research-only references
+
+The following repositories and checkpoints are cited by `docs/research/miaai-tensorfold-single-spark.md`; they are research references, not runtime pins in `source-lock.json`:
+
+| Source | License | Use in this suite |
+|---|---|---|
+| [MiaAI-Lab/DeepSeek-V4.1-Flash-1214-One-DGX-Spark](https://github.com/MiaAI-Lab/DeepSeek-V4.1-Flash-1214-One-DGX-Spark) | Apache-2.0 | Research candidate for one-Spark DeepSeek deployment; not an included or qualified profile. |
+| [Mia-AiLab/DeepSeek-V4.1-Flash-1214-One-DGX-Spark](https://huggingface.co/Mia-AiLab/DeepSeek-V4.1-Flash-1214-One-DGX-Spark) | Mia-AiLab model-card terms and checkpoint notices apply | Research reference for the prequantized EXL3 checkpoint; the suite does not redistribute it. |
+
 Direct-model entries in `models.json` reference public Hugging Face checkpoints.
 Those checkpoints keep their own model cards, licenses, and notices. The suite
 does not redistribute weights and does not claim qualification for any model

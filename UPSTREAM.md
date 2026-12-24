@@ -30,6 +30,13 @@ Replacing a known-good fork with upstream can change token output, tensor
 parallelism, vision handling, or fail to load a checkpoint. Therefore updates
 are explicit and hardware-validated.
 
+The research report at `docs/research/miaai-tensorfold-single-spark.md` also
+documents the DeepSeek V4.1 Flash 1214 one-Spark EXL3 candidate and its
+`ashhart/TensorFold` engine pin. That pin is part of a research-only patch
+stack, not a replacement for or endorsement of the `v1.4.2` baseline. It must
+not be added to router or deployment profiles until it is imported, reviewed,
+and qualified on the target Spark.
+
 ## Update procedure
 
 1. Check remote changes:
